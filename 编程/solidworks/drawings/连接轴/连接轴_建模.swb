@@ -1,0 +1,102 @@
+' 连接轴 — SolidWorks VBScript 全参数建模 (逐段堆叠法)
+' 双击 .swb 文件运行，或在 SW 中拖入
+' 轴结构: φ17h7(20) → φ20(25)+φ28肩(5) → φ22h8(65) → φ18h7(20) → M12(15)
+
+Const MM = 0.001
+Const TPL = "C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2025\templates\gb_part.prtdot"
+Const OUT = "d:\C\编程\solidworks\drawings\连接轴\连接轴.SLDPRT"
+
+Dim swApp, Part, sm, fm, z, z_m
+
+On Error Resume Next
+Set swApp = GetObject(, "SldWorks.Application.33")
+If Err.Number <> 0 Then Set swApp = CreateObject("SldWorks.Application.33")
+On Error GoTo 0
+swApp.Visible = True
+
+Set Part = swApp.NewDocument(TPL, 0, 0, 0)
+Set sm = Part.SketchManager
+Set fm = Part.FeatureManager
+
+' ─── 在指定 Z 高度面上画圆 ─────────────────────
+Sub SketchCircle(ByVal planeOrZ, ByVal isFirst, ByVal r)
+    Part.ClearSelection2 True
+    If isFirst Then
+        Part.SelectByID planeOrZ, "PLANE", 0, 0, 0
+    Else
+        z_m = planeOrZ * MM
+        Dim ok : ok = Part.SelectByID("", "FACE", 0, 0, z_m)
+        If Not ok Then
+            ' 微调 Z 找面
+            Dim dz : dz = 0.0001
+            Part.SelectByID "", "FACE", 0, 0, z_m + dz
+            If Not Part.SelectByID("", "FACE", 0, 0, z_m + dz) Then
+                Part.SelectByID "", "FACE", 0, 0, z_m - dz
+            End If
+        End If
+    End If
+    sm.InsertSketch True
+    sm.CreateCircle 0, 0, 0, r * MM, 0, 0
+    sm.InsertSketch True
+End Sub
+
+' ─── 拉伸当前草图 ──────────────────────────────
+Sub DoExtrude(ByVal h)
+    Part.ClearSelection2 True
+    Part.SelectByID "草图1", "SKETCH", 0, 0, 0
+    fm.FeatureExtrusion2 True, False, False, 0, 0, h * MM, 0, _
+        False, False, False, False, 0, 0, _
+        False, False, False, False, _
+        True, True, True, 0, 0, False
+End Sub
+
+' ─── 6段逐段堆叠 ──────────────────────────────
+z = 0
+
+' 1. φ17h7: r=8.5, h=20
+SketchCircle "上视基准面", True, 8.5
+DoExtrude 20
+z = z + 20
+
+' 2. φ20: r=10, h=25
+SketchCircle z, False, 10
+DoExtrude 25
+z = z + 25
+
+' 3. φ28肩: r=14, h=5
+SketchCircle z, False, 14
+DoExtrude 5
+z = z + 5
+
+' 4. φ22h8: r=11, h=65
+SketchCircle z, False, 11
+DoExtrude 65
+z = z + 65
+
+' 5. φ18h7: r=9, h=20
+SketchCircle z, False, 9
+DoExtrude 20
+z = z + 20
+
+' 6. M12: r=6, h=15
+SketchCircle z, False, 6
+DoExtrude 15
+z = z + 15
+
+MsgBox "轴主体完成! 总长=" & z & "mm (应为150)"
+
+' ─── 圆角 R0.5 ────────────────────────────────
+Part.ClearSelection2 True
+Part.SelectByID "", "EDGE", 8.5*MM, 0, 20*MM       ' φ17→φ20
+Part.SelectByID "", "EDGE", 6*MM,    0, 135*MM      ' φ18→M12
+fm.FeatureFillet 1, 0.5*MM, 1, 0, 0, 0, 0
+
+' ─── 两端倒角 C1 ──────────────────────────────
+Part.ClearSelection2 True
+Part.SelectByID "", "EDGE", 8.5*MM, 0, 0           ' 底端
+Part.SelectByID "", "EDGE", 6*MM,   0, 150*MM       ' 顶端
+fm.FeatureChamfer 4, 1*MM, 0.785398, 0, 0, 0, 0, 0
+
+' ─── 保存 ──────────────────────────────────────
+Part.SaveAs OUT
+MsgBox "已保存: " & OUT & vbCrLf & vbCrLf & "总长=" & z & "mm（φ17→φ20→φ28→φ22→φ18→M12）"

@@ -1,6 +1,31 @@
+# 编译产物
 *.exe
+*.o
+*.a
+*.out
+
+# 文档/办公文件
+*.docx
+*.doc
+*.pptx
+*.pdf
+*.emf
+
+# 图片
+*.jpg
+*.png
+*.gif
+*.bmp
+
+# 工具/IDE
 .vscode/
 .agents/
 .claude/
+
+# Python
 __pycache__/
 *.pyc
+
+# 库文件（保留源码即可）
+编程/easyx4mingw_25.9.10/
+编程/easyx_stub.o
